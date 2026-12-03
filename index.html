@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Dungeon Escape — Главное меню</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #14101f;
+    font-family: 'Press Start 2P', monospace;
+    color: #e8e4d4;
+    overflow: hidden;
+    user-select: none;
+  }
+  /* пиксельный фон-«клетки» */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background:
+      conic-gradient(#191327 0 25%, #14101f 0 50%, #191327 0 75%, #14101f 0) 0 0/32px 32px;
+    opacity: .55;
+  }
+  #screen {
+    position: relative; z-index: 1; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  /* шапка */
+  header { padding-top: 7vh; text-align: center; }
+  .kicker { color: #7a4fe0; font-size: 10px; letter-spacing: 4px; margin-bottom: 18px; }
+  h1 {
+    font-size: clamp(20px, 4.6vw, 44px); line-height: 1.6;
+    color: #e8e4d4;
+    text-shadow: 0 4px 0 #14101f, 0 0 26px rgba(122, 79, 224, .55);
+  }
+  h1 .accent { color: #ffd94e; text-shadow: 0 4px 0 #14101f, 0 0 26px rgba(255, 217, 78, .35); }
+  .sub { margin-top: 16px; color: #9a92b8; font-size: 10px; letter-spacing: 2px; }
+  /* меню */
+  nav {
+    flex: 1; display: flex; flex-direction: column; justify-content: center;
+    gap: 22px; width: min(340px, 82vw);
+  }
+  .btn {
+    position: relative;
+    font-family: inherit; font-size: 14px; color: #e8e4d4;
+    background: #1c1830; border: 3px solid #3a3455;
+    padding: 18px 20px 18px 44px; text-align: left;
+    cursor: pointer; letter-spacing: 1px;
+    transition: border-color .1s, background .1s, transform .1s;
+  }
+  .btn::before {
+    content: "▸"; position: absolute; left: 16px; color: #7a4fe0;
+    opacity: 0; transition: opacity .1s;
+  }
+  .btn:hover, .btn:focus-visible, .btn.sel {
+    border-color: #7a4fe0; background: #261f44; outline: none;
+    transform: translateX(4px);
+  }
+  .btn:hover::before, .btn:focus-visible::before, .btn.sel::before { opacity: 1; }
+  .btn:active { transform: translateX(4px) translateY(2px); }
+  /* настройки */
+  #settings { display: none; width: min(420px, 86vw); }
+  #settings h2 {
+    font-size: 13px; color: #ffd94e; text-align: center;
+    padding-top: 44px; margin-bottom: 30px; letter-spacing: 2px;
+  }
+  .opt-label { font-size: 10px; color: #9a92b8; text-align: center; margin-bottom: 16px; letter-spacing: 2px; }
+  .modes { display: flex; gap: 14px; margin-bottom: 30px; }
+  .mode {
+    flex: 1; font-family: inherit; font-size: 11px;
+    padding: 16px 10px; background: #1c1830; color: #9a92b8;
+    border: 3px solid #3a3455; cursor: pointer; letter-spacing: 1px;
+    transition: border-color .1s, background .1s, color .1s;
+  }
+  .mode:hover { border-color: #7a4fe0; }
+  .mode.sel { border-color: #7fe7ff; background: #261f44; color: #e8e4d4; }
+  .mode.sel::after { content: " ✓"; color: #7fe7ff; }
+  /* регуляторы громкости */
+  .vol-row { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .vol-name { font-size: 9px; color: #9a92b8; width: 86px; letter-spacing: 1px; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; flex: 1; height: 6px;
+    background: #3a3455; border: 2px solid #221d33; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 18px; height: 18px;
+    background: #7fe7ff; border: 2px solid #14101f; box-shadow: 0 0 8px rgba(127,231,255,.5);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 18px; height: 18px; background: #7fe7ff; border: 2px solid #14101f; border-radius: 0;
+  }
+  #btn-back { margin-top: 26px; }
+  #exit-note {
+    display: none; margin-top: 26px; text-align: center;
+    font-size: 10px; color: #ff5c5c; line-height: 1.9;
+  }
+  footer { padding-bottom: 4vh; font-size: 8px; color: #554d75; letter-spacing: 2px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="screen">
+  <header>
+    <p class="kicker">ПИКСЕЛЬНОЕ ПОДЗЕМЕЛЬЕ</p>
+    <h1>PIXEL DUNGEON<br><span class="accent">ESCAPE</span></h1>
+    <p class="sub">ВЫБЕРИСЬ ИЗ ЛАБИРИНТА</p>
+  </header>
+
+  <nav id="main-menu">
+    <button class="btn" id="btn-start">НАЧАТЬ</button>
+    <button class="btn" id="btn-settings">НАСТРОЙКИ</button>
+    <button class="btn" id="btn-exit">ВЫХОД</button>
+  </nav>
+
+  <div id="settings">
+    <h2>НАСТРОЙКИ</h2>
+    <p class="opt-label">РЕЖИМ ЭКРАНА</p>
+    <div class="modes">
+      <button class="mode" id="mode-full">ПОЛНЫЙ ЭКРАН</button>
+      <button class="mode" id="mode-window">В ОКНЕ</button>
+    </div>
+    <p class="opt-label">ГРОМКОСТЬ</p>
+    <div class="vol-row">
+      <span class="vol-name">ЭФФЕКТЫ</span>
+      <input type="range" id="vol-sfx" min="0" max="100" value="80">
+    </div>
+    <div class="vol-row">
+      <span class="vol-name">ФАНФАРЫ</span>
+      <input type="range" id="vol-music" min="0" max="100" value="70">
+    </div>
+    <div class="vol-row">
+      <span class="vol-name">МУЗЫКА</span>
+      <input type="range" id="vol-theme" min="0" max="100" value="60">
+    </div>
+    <p class="opt-label" style="margin-top:22px">АТМОСФЕРА</p>
+    <div class="modes">
+      <button class="mode" id="theme-on">МУЗЫКА ВКЛ</button>
+      <button class="mode" id="theme-off">ВЫКЛ</button>
+    </div>
+    <button class="btn" id="btn-back">← НАЗАД</button>
+    <p id="exit-note">Браузер запретил закрыть вкладку.<br>Закрой её вручную — спасибо за игру!</p>
+  </div>
+
+  <footer id="foot">PROTOTYPE BUILD · SEED-GENERATED MAPS</footer>
+</div>
+
+<script src="src/audio.js"></script>
+<script>
+(function () {
+  /* клики по пунктам меню */
+  document.querySelectorAll('.btn, .mode').forEach(function (b) {
+    b.addEventListener('click', function () { if (window.sfx) window.sfx.click(); });
+  });
+
+  /* атмосферная тема: запускаем при первом жесте, если не выключена */
+  function tryStartTheme() {
+    if (window.sfx && themeWanted && themeWanted()) window.sfx.themeStart();
+  }
+  ['pointerdown', 'keydown'].forEach(function (ev) {
+    addEventListener(ev, function h() {
+      tryStartTheme();
+      removeEventListener(ev, h);
+    }, { once: true });
+  });
+
+  var LS_KEY = 'pde_display_mode';
+
+  function getMode() {
+    try { return localStorage.getItem(LS_KEY) || 'window'; } catch (e) { return 'window'; }
+  }
+  function setMode(m) {
+    try { localStorage.setItem(LS_KEY, m); } catch (e) {}
+  }
+  function markModes() {
+    var m = getMode();
+    document.getElementById('mode-full').classList.toggle('sel', m === 'full');
+    document.getElementById('mode-window').classList.toggle('sel', m === 'window');
+  }
+  function applyMode() {
+    var wantFull = getMode() === 'full';
+    var isFull = !!document.fullscreenElement;
+    if (wantFull && !isFull) {
+      var p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+      if (p && p.catch) p.catch(function () {});
+    } else if (!wantFull && isFull) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    }
+  }
+
+  document.getElementById('btn-start').addEventListener('click', function () {
+    applyMode(); // применяем сохранённый режим (вызывается по клику — жест разрешён)
+    setTimeout(function () { location.href = 'game.html'; }, 60);
+  });
+
+  document.getElementById('btn-settings').addEventListener('click', function () {
+    document.getElementById('main-menu').style.display = 'none';
+    document.getElementById('settings').style.display = 'block';
+    document.getElementById('foot').style.visibility = 'hidden';
+    markModes();
+    markVols();
+    markTheme();
+    tryStartTheme();
+  });
+
+  document.getElementById('btn-back').addEventListener('click', function () {
+    document.getElementById('settings').style.display = 'none';
+    document.getElementById('main-menu').style.display = 'flex';
+    document.getElementById('foot').style.visibility = '';
+    markModes();
+  });
+
+  document.getElementById('mode-full').addEventListener('click', function () {
+    setMode('full'); markModes(); applyMode();
+  });
+  document.getElementById('mode-window').addEventListener('click', function () {
+    setMode('window'); markModes(); applyMode();
+  });
+
+  /* регуляторы громкости */
+  function markVols() {
+    var sfx = Math.round((window.sfx ? window.sfx.getVolume('sfx') : 0.8) * 100);
+    var mus = Math.round((window.sfx ? window.sfx.getVolume('music') : 0.7) * 100);
+    var th = Math.round((window.sfx ? window.sfx.getVolume('theme') : 0.6) * 100);
+    document.getElementById('vol-sfx').value = sfx;
+    document.getElementById('vol-music').value = mus;
+    document.getElementById('vol-theme').value = th;
+  }
+  document.getElementById('vol-sfx').addEventListener('input', function () {
+    if (window.sfx) window.sfx.setVolume('sfx', this.value / 100);
+  });
+  document.getElementById('vol-music').addEventListener('input', function () {
+    if (window.sfx) window.sfx.setVolume('music', this.value / 100);
+  });
+  /* тестовый звук при отпускании ползунка */
+  /* музыкальная тема: вкл/выкл + громкость */
+  var THEME_KEY = 'pde_theme';
+  function themeWanted() {
+    try { return localStorage.getItem(THEME_KEY) !== '0'; } catch (e) { return true; }
+  }
+  function setTheme(on) {
+    try { localStorage.setItem(THEME_KEY, on ? '1' : '0'); } catch (e) {}
+    if (window.sfx) { if (on) window.sfx.themeStart(); else window.sfx.themeStop(); }
+    markTheme();
+  }
+  function markTheme() {
+    var on = themeWanted();
+    document.getElementById('theme-on').classList.toggle('sel', on);
+    document.getElementById('theme-off').classList.toggle('sel', !on);
+  }
+  document.getElementById('theme-on').addEventListener('click', function () { setTheme(true); });
+  document.getElementById('theme-off').addEventListener('click', function () { setTheme(false); });
+  document.getElementById('vol-theme').addEventListener('input', function () {
+    if (window.sfx) window.sfx.setVolume('theme', this.value / 100);
+  });
+  document.getElementById('vol-theme').addEventListener('change', function () {
+    if (window.sfx) { window.sfx.themeStop(); window.sfx.themeStart(); }
+  });
+  document.getElementById('vol-sfx').addEventListener('change', function () {
+    if (window.sfx) window.sfx.pickup();
+  });
+  document.getElementById('vol-music').addEventListener('change', function () {
+    if (window.sfx) window.sfx.levelup();
+  });
+
+  document.getElementById('btn-exit').addEventListener('click', function () {
+    window.close();
+    // если вкладку нельзя закрыть (не открыта через скрипт) — показываем подсказку
+    setTimeout(function () {
+      var note = document.getElementById('exit-note');
+      if (note) note.style.display = 'block';
+    }, 300);
+  });
+
+  // синхронизация переключателей, если пользователь вышел из полного экрана через Esc
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && getMode() === 'full') {
+      setMode('window'); markModes();
+    }
+  });
+})();
+</script>
+</body>
+</html>
