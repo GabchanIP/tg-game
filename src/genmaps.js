@@ -37,24 +37,54 @@
         if (blk[y][x]) Wf[py + y][px + x] = 1;
   }
 
-  /* карты контакта: касание пола (вкл. перекрытие) и перекрытие */
+  /* карты контакта: касание пола (вкл. перекрытие) и перекрытие.
+     Считаются префиксными суммами по строкам, чтобы стоимость не зависела
+     от площади пресета: иначе увеличенная карта генерировалась бы слишком долго. */
   function cmaps(Wf, blk, WW, WH) {
     var bh = blk.length, bw = blk[0].length;
+    var prefF = [], prefD = [];
+    for (var y = 0; y < WH; y++) {
+      var row = Wf[y], up = y > 0 ? Wf[y - 1] : null, dn = y + 1 < WH ? Wf[y + 1] : null;
+      var pf = new Int32Array(WW + 1), pd = new Int32Array(WW + 1);
+      for (var x = 0; x < WW; x++) {
+        var f = row[x];
+        var d = f ||
+          (x + 1 < WW && row[x + 1]) || (x > 0 && row[x - 1]) ||
+          (up && up[x]) || (dn && dn[x]);
+        pf[x + 1] = pf[x] + f;
+        pd[x + 1] = pd[x] + (d ? 1 : 0);
+      }
+      prefF.push(pf); prefD.push(pd);
+    }
+    /* полосы заполненных клеток в каждой строке пресета */
+    var runs = [];
+    for (var by = 0; by < bh; by++) {
+      var r = [], inRun = false, st = 0;
+      for (var bx = 0; bx <= bw; bx++) {
+        var bit = bx < bw ? blk[by][bx] : 0;
+        if (bit && !inRun) { inRun = true; st = bx; }
+        else if (!bit && inRun) { inRun = false; r.push([st, bx]); }
+      }
+      runs.push(r);
+    }
     var cm = [], ov = [];
     for (var py = 0; py < WH; py++) {
       var cr = new Int16Array(WW), or_ = new Int16Array(WW);
       for (var px = 0; px < WW; px++) {
         var c = 0, o = 0;
-        for (var y = 0; y < bh; y++) {
-          var yy = py + y;
-          if (yy < 0 || yy >= WH) continue;
-          for (var x = 0; x < bw; x++) {
-            var xx = px + x;
-            if (xx < 0 || xx >= WW) continue;
-            if (!blk[y][x]) continue;
-            if (Wf[yy][xx]) { o++; c++; }
-            else if ((xx + 1 < WW && Wf[yy][xx + 1]) || (xx > 0 && Wf[yy][xx - 1]) ||
-                     (yy + 1 < WH && Wf[yy + 1][xx]) || (yy > 0 && Wf[yy - 1][xx])) c++;
+        for (var yy = 0; yy < bh; yy++) {
+          var gy = py + yy;
+          if (gy >= WH) break;
+          var rr = runs[yy];
+          if (!rr.length) continue;
+          var pdRow = prefD[gy], pfRow = prefF[gy];
+          for (var k = 0; k < rr.length; k++) {
+            var x0 = px + rr[k][0];
+            if (x0 >= WW) break;
+            var x1 = px + rr[k][1];
+            if (x1 > WW) x1 = WW;
+            c += pdRow[x1] - pdRow[x0];
+            o += pfRow[x1] - pfRow[x0];
           }
         }
         cr[px] = c; or_[px] = o;
@@ -167,8 +197,9 @@
 
   function genOne(seed) {
     var rng = new RNG(seed);
-    var WW = 126 + rng.randint(25), WH = 92 + rng.randint(21);
-    var nb = 8 + rng.randint(3);
+    /* сетка мира ×2 по каждой оси (площадь ×4), пресеты те же, расстановок ×2 */
+    var WW = (126 + rng.randint(25)) * 2, WH = (92 + rng.randint(21)) * 2;
+    var nb = (8 + rng.randint(3)) * 2;
     var Wf = buildMap(rng, nb, WW, WH);
     if (!Wf) return null;
     if (countDead(Wf, WW, WH) < 3) return null;

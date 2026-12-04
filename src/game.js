@@ -57,6 +57,33 @@
     x.fillStyle = '#d6f6ff'; x.fillRect(2, 1, 2, 2);
     return c;
   })();
+  /* бонусный кристалл (5 опыта) — крупнее и золотой, чтобы отличался от обычного */
+  img.crystalBig = (function () {
+    var rows = [
+      "....kk....",
+      "...kyyk...",
+      "..kywwyk..",
+      ".kywwwyok.",
+      "kyywwyyook",
+      "kyyywyyook",
+      ".kyyyyook.",
+      "..kyyook..",
+      "...kyok...",
+      "....kk...."
+    ];
+    var pal = { k: '#7a5a12', y: '#ffd94e', w: '#fff3b0', o: '#c9962e' };
+    var c = document.createElement('canvas'); c.width = 10; c.height = 10;
+    var x = c.getContext('2d');
+    for (var y = 0; y < 10; y++) {
+      for (var px = 0; px < 10; px++) {
+        var col = pal[rows[y][px]];
+        if (!col) continue;
+        x.fillStyle = col;
+        x.fillRect(px, y, 1, 1);
+      }
+    }
+    return c;
+  })();
   /* золотая дверь 16×16 */
   img.door = (function () {
     var c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -166,32 +193,34 @@
     return null;
   }
 
-  /* предрендер мира */
-  var world = document.createElement('canvas');
-  world.width = MW * TILE; world.height = MH * TILE;
-  (function renderWorld() {
-    var ctx = world.getContext('2d');
-    ctx.fillStyle = '#14101f';
-    ctx.fillRect(0, 0, world.width, world.height);
-    for (var y = 0; y < MH; y++) {
-      for (var x = 0; x < MW; x++) {
+  /* мир рисуется только видимыми тайлами: цельный предрендер 4800×3584 px
+     не влезает в лимиты canvas на мобильных браузерах (и ест десятки МБ) */
+  function drawWorld() {
+    var x0 = Math.max(0, Math.floor(cam.x / TILE));
+    var y0 = Math.max(0, Math.floor(cam.y / TILE));
+    var x1 = Math.min(MW - 1, Math.floor((cam.x + canvas.width) / TILE));
+    var y1 = Math.min(MH - 1, Math.floor((cam.y + canvas.height) / TILE));
+    for (var y = y0; y <= y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        /* округляем: дробный сдвиг камеры давал бы швы между тайлами */
+        var sx = Math.round(x * TILE - cam.x), sy = Math.round(y * TILE - cam.y);
         if (map.tiles[y][x] !== 0) {
           var v = ((x * 31 + y * 17) % 13 === 0) ? 2 : (((x * 7 + y * 13) % 11 === 0) ? 1 : 0);
-          ctx.drawImage(img.bg[v], x * TILE, y * TILE, TILE, TILE);
+          g.drawImage(img.bg[v], sx, sy, TILE, TILE);
         } else {
           var below = tileAt(x, y + 1) !== 0;
-          ctx.fillStyle = below ? '#332c4a' : '#221d33';
-          ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+          g.fillStyle = below ? '#332c4a' : '#221d33';
+          g.fillRect(sx, sy, TILE, TILE);
           if (below) {
-            ctx.fillStyle = '#4a4366';
-            ctx.fillRect(x * TILE, y * TILE, TILE, 4);
-            ctx.fillStyle = '#221d33';
-            ctx.fillRect(x * TILE, y * TILE + TILE - 3, TILE, 3);
+            g.fillStyle = '#4a4366';
+            g.fillRect(sx, sy, TILE, 4);
+            g.fillStyle = '#221d33';
+            g.fillRect(sx, sy + TILE - 3, TILE, 3);
           }
         }
       }
     }
-  })();
+  }
 
   /* ---------- герой ---------- */
   var hero = {
@@ -269,7 +298,11 @@
     var t = ENEMY_TYPES[e.type];
     killCounts[e.type]++;
     for (var k = 0; k < t.crystals; k++) {
-      crystals.push({ x: e.x + (Math.random() * 14 - 7), y: e.y + (Math.random() * 14 - 7), t: Math.random() * 6 });
+      crystals.push({ x: e.x + (Math.random() * 14 - 7), y: e.y + (Math.random() * 14 - 7), t: Math.random() * 6, v: 1 });
+    }
+    /* редкий бонусный кристалл: +5 опыта, выпадает поверх обычных с шансом 15% */
+    if (Math.random() < 0.15) {
+      crystals.push({ x: e.x + (Math.random() * 10 - 5), y: e.y + (Math.random() * 10 - 5), t: Math.random() * 6, v: 5, big: true });
     }
     if (e.type !== 'knight' && Math.random() < 0.05) potions.push({ x: e.x, y: e.y });
     window.sfx.kill();
@@ -300,15 +333,17 @@
   }
 
   /* ---------- спавн ---------- */
+  var ENEMY_TARGET_BASE = 40;  /* стартовый пул: было 16, ×2.5 */
+  var ENEMY_TARGET_STEP = 5;   /* прирост цели каждые 30 с: было 2 */
   var elapsed = 0;
   var spawnT = 0;
   var knightT = 240;
-  for (var si = 0; si < 16; si++) {
+  for (var si = 0; si < ENEMY_TARGET_BASE; si++) {
     var sp = randomFloor(200);
     if (sp) spawnEnemy('spider', sp.x, sp.y);
   }
   function spawnTick() {
-    var target = 16 + Math.floor(elapsed / 30) * 2;
+    var target = ENEMY_TARGET_BASE + Math.floor(elapsed / 30) * ENEMY_TARGET_STEP;
     if (enemies.length >= target) return;
     var p = randomFloor(180);
     if (!p) return;
@@ -389,6 +424,12 @@
     knob.style.transform = 'translate(-50%,-50%)';
   }
   addEventListener('touchstart', function (e) {
+    /* касания внутри модалки — это UI, а не движение: не перехватываем их,
+       иначе preventDefault() съедает click по карточке улучшения */
+    if (state !== 'play') return;
+    for (var n = e.target; n && n !== document.body; n = n.parentNode) {
+      if (n.id === 'modal') return;
+    }
     /* на сенсорных экранах без мыши (телефоны/планшеты) джойстик;
        на ноутбуках с тачпадом (есть мышь) прикосновения НЕ перехватываем —
        иначе тапы тачпадом съедали бы фокус клавиатуры и WASD переставали работать */
@@ -494,6 +535,7 @@
   ];
   function openLevelUp() {
     state = 'levelup';
+    joyEnd();                 /* сброс зажатого джойстика: после выбора герой не должен ехать сам */
     window.sfx.levelup();
     var pool = UPGRADES.filter(function (u) { return upg[u.id] < 10; });
     var cards = [];
@@ -671,15 +713,15 @@
         b.x += b.vx * 150 * dt / steps;
         b.y += b.vy * 150 * dt / steps;
         var hitWall = solidAtPx(b.x, b.y);
-        var hitEnemy = false;
+        var hitEnemy = false, hitTarget = null;
         if (!hitWall) {
           for (var hi = 0; hi < enemies.length; hi++) {
             var e3 = enemies[hi];
-            if (Math.abs(b.x - e3.x) < 12 && Math.abs(b.y - e3.y) < 11) { hitEnemy = true; break; }
+            if (Math.abs(b.x - e3.x) < 12 && Math.abs(b.y - e3.y) < 11) { hitEnemy = true; hitTarget = e3; break; }
           }
         }
         if (hitWall || hitEnemy) {
-          explode(b.x, b.y);
+          explode(b.x, b.y, hitTarget);
           dead = true;
         }
       }
@@ -752,9 +794,13 @@
           e.shootCd = 2.5;
         }
       } else {
-        /* ближний бой: идём по flow field, иначе напрямик; скольжение мелким шагом */
+        /* ближний бой: в одном тайле с героем — строго напрямик,
+           иначе по flow field (он пересчитывается реже и может отставать) */
         var mvx2, mvy2;
-        if (fd && (fd.x !== 0 || fd.y !== 0)) { mvx2 = fd.x; mvy2 = fd.y; }
+        var sameTile = Math.floor(e.x / TILE) === Math.floor(hero.x / TILE) &&
+                       Math.floor(e.y / TILE) === Math.floor(hero.y / TILE);
+        if (sameTile) { mvx2 = pdx / pd; mvy2 = pdy / pd; }
+        else if (fd && (fd.x !== 0 || fd.y !== 0)) { mvx2 = fd.x; mvy2 = fd.y; }
         else { mvx2 = pdx / pd; mvy2 = pdy / pd; }
         enemyStep(e, mvx2, mvy2, e.speed * dt);
       }
@@ -792,7 +838,7 @@
       if (cd < 9) {
         crystals.splice(ci2, 1);
         window.sfx.pickup();
-        gainXp(1);
+        gainXp(c.v || 1);
         if (state !== 'play') return;
       }
     }
@@ -818,12 +864,13 @@
            solidAtPx(nx - hw, ny + hh) || solidAtPx(nx + hw, ny + hh);
   }
 
-  function explode(x, y) {
+  function explode(x, y, direct) {
     var r = boomRadius();
     booms.push({ x: x, y: y, t: 0, r: r });
     for (var i = enemies.length - 1; i >= 0; i--) {
       var e = enemies[i];
-      if (Math.abs(e.x - x) < r + 6 && Math.abs(e.y - y) < r + 6) {
+      /* враг, в которого попали, получает урон всегда; остальные — по зоне взрыва */
+      if (e === direct || (Math.abs(e.x - x) < r + 6 && Math.abs(e.y - y) < r + 6)) {
         e.hp -= 1; e.flash = 0.15;
         if (e.hp <= 0) killEnemy(i);
       }
@@ -840,7 +887,7 @@
 
     g.fillStyle = '#14101f';
     g.fillRect(0, 0, canvas.width, canvas.height);
-    g.drawImage(world, -cam.x, -cam.y);
+    drawWorld();
 
     /* огненная земля */
     for (var i = 0; i < fires.length; i++) {
@@ -864,7 +911,9 @@
     for (var ci = 0; ci < crystals.length; ci++) {
       var c = crystals[ci];
       var cy = Math.sin(c.t * 4) * 1.5;
-      g.drawImage(img.crystal, Math.round(c.x - 3 - cam.x), Math.round(c.y - 3 + cy - cam.y));
+      var spr = c.big ? img.crystalBig : img.crystal;
+      var half = c.big ? 5 : 3;
+      g.drawImage(spr, Math.round(c.x - half - cam.x), Math.round(c.y - half + cy - cam.y));
     }
     /* зелья */
     for (var pi = 0; pi < potions.length; pi++) {
